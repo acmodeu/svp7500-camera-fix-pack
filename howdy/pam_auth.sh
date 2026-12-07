@@ -11,7 +11,9 @@ USER="${PAM_USER:-${1:-}}"
 [ -z "$USER" ] && exit 1
 
 HOWDY_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-[ ! -f "$HOWDY_DIR/models/${USER}.dat" ] && exit 1
+if [ ! -f "/etc/howdy/models/${USER}.dat" ] && [ ! -f "$HOWDY_DIR/models/${USER}.dat" ]; then
+    exit 1
+fi
 
 if [ "$(id -u)" -eq 0 ]; then
     exec /usr/bin/python3 -W ignore "$HOWDY_DIR/compare.py" "$USER"

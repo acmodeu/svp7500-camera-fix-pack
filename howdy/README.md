@@ -29,16 +29,22 @@ to know that the payload is really 10-bit greyscale.
 
 Howdy 3.0+ replaces `pam_python.so` / `pam_exec.so` with the native `/usr/lib/security/pam_howdy.so` module, reads configuration from `/etc/howdy/config.ini`, and stores face models in `/etc/howdy/models/`.
 
-Add the following line to the top of the desired PAM service in `/etc/pam.d/`:
+Add the following line to the top of root-privileged PAM services in `/etc/pam.d/` (`sudo`, `polkit-1`, `su`, `plasmalogin` / `sddm`):
 
 ```text
 auth       sufficient   pam_howdy.so
 ```
 
+For **KDE Lock Screen (`/etc/pam.d/kde`)**, `kscreenlocker_worker` runs as the unprivileged user (`uid=1000`), while `99-intel-ipu7-hide-raw.rules` keeps `/dev/video0..31` and `/dev/media0` `root:root 0600` to prevent desktop apps from hijacking raw ISYS nodes. Use `pam_auth.sh` (with `NOPASSWD` sudo access) in `/etc/pam.d/kde` so `compare.py` can access the IR node as `root`:
+
+```text
+auth       sufficient   pam_exec.so quiet /usr/lib/howdy/pam_auth.sh
+```
+
 #### Migrating from Howdy 2.6.x to 3.x
 1. Move your face models from `/usr/lib/security/howdy/models/` to `/etc/howdy/models/`.
 2. Re-apply `recording_plugin = ir`, `device_path`, `dark_threshold = 90`, and `timeout = 6` in `/etc/howdy/config.ini` (or re-run `sudo ./install.sh --howdy-only`).
-3. Replace `auth sufficient pam_exec.so quiet /usr/lib/security/howdy/pam_auth.sh` in `/etc/pam.d/{sudo,kde,polkit-1,su,plasmalogin}` with `auth sufficient pam_howdy.so`.
+3. Replace `/usr/lib/security/howdy/pam_auth.sh` with `pam_howdy.so` in `/etc/pam.d/{sudo,polkit-1,su,plasmalogin}`, and point `/etc/pam.d/kde` to `/usr/lib/howdy/pam_auth.sh`.
 
 ### Howdy 2.6.x (Legacy, preserved in branch `howdy-2.x`)
 

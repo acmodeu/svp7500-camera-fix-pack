@@ -1789,8 +1789,11 @@ else
   done
   if [[ $HAS_PAM_HOWDY -eq 1 ]]; then
     ok "Howdy 3.x native PAM module detected (pam_howdy.so)"
-  elif [[ -f "$HERE/howdy/pam_auth.sh" ]]; then
-    # Install the Python 3 PAM authentication helper for Howdy 2.6.x
+  fi
+  # Always install pam_auth.sh (needed by non-root PAM callers like KDE
+  # kscreenlocker when raw IPU7 /dev/video* nodes are isolated as root 0600,
+  # and by all PAM services on Howdy 2.6.x)
+  if [[ -f "$HERE/howdy/pam_auth.sh" ]]; then
     if [[ $DRY_RUN -eq 1 ]]; then
       plan "would install $HOWDY_BASE/pam_auth.sh"
       HOWDY_OK=$((HOWDY_OK+1))
@@ -2225,12 +2228,12 @@ else
     printf '         sudo -E howdy test\n\n'
     printf '      3. Enable PAM authentication (optional):\n'
     if [[ ${HAS_PAM_HOWDY:-0} -eq 1 ]]; then
-      printf '         - Sudo:            add to /etc/pam.d/sudo:\n'
-      printf '                            auth sufficient pam_howdy.so\n'
-      printf '         - KDE lock screen: add to /etc/pam.d/kde:\n'
+      printf '         - Sudo / Polkit:   add to /etc/pam.d/sudo & polkit-1:\n'
       printf '                            auth sufficient pam_howdy.so\n'
       printf '         - Login screen:    add to /etc/pam.d/plasmalogin (or sddm):\n'
       printf '                            auth sufficient pam_howdy.so\n'
+      printf '         - KDE lock screen: add to /etc/pam.d/kde (needs root helper for 0600 raw IR node):\n'
+      printf '                            auth sufficient pam_exec.so quiet %s/pam_auth.sh\n' "${HOWDY_BASE:-/usr/lib/howdy}"
     else
       printf '         - Sudo:            add to /etc/pam.d/sudo:\n'
       printf '                            auth sufficient pam_exec.so quiet %s/pam_auth.sh\n' "${HOWDY_BASE:-/usr/lib/security/howdy}"

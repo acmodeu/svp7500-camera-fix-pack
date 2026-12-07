@@ -4,8 +4,9 @@
 
 ### 2026-12-07 — Howdy 3.0+ Support & Migration (Current `master`)
 * **Howdy 3.0.2+ Native Integration (`/usr/lib/howdy/`, `/etc/howdy/`, `pam_howdy.so`)**:
-  * Updated `install.sh` to detect native `pam_howdy.so` (skipping legacy `pam_auth.sh` and printing `auth sufficient pam_howdy.so` PAM instructions) and fixed the `cli/test.py` patch regex for Howdy 3.x (`config.get("video", "recording_plugin", fallback="opencv")`).
-  * Updated `howdy/README.md` with Howdy 3.x PAM configuration (`pam_howdy.so`) and 2.6.x -> 3.0+ migration instructions (moving models to `/etc/howdy/models/`, re-applying IR settings to `/etc/howdy/config.ini`).
+  * Updated `install.sh` to detect native `pam_howdy.so` and fixed the `cli/test.py` patch regex for Howdy 3.x (`config.get("video", "recording_plugin", fallback="opencv")`).
+  * Updated `howdy/pam_auth.sh` to support both Howdy 3.x (`/etc/howdy/models/`) and Howdy 2.x models, and keep installing it even with `pam_howdy.so` present: root PAM callers (`sudo`, `polkit-1`, `plasmalogin`) use `pam_howdy.so`, while unprivileged `kscreenlocker` (`/etc/pam.d/kde`) uses `pam_exec.so quiet /usr/lib/howdy/pam_auth.sh` so raw `/dev/video*` isolation (`MODE="0600"`) stays intact without `PermissionError`.
+  * Updated `howdy/README.md` with Howdy 3.x PAM configuration and 2.6.x -> 3.0+ migration instructions.
 * **Dedicated Branch for Howdy 2.x (`howdy-2.x`)**:
   * The pre-Howdy-3.0 state has been preserved in branch `howdy-2.x` for systems running Howdy 2.6.x (`/usr/lib/security/howdy/` + `pam_auth.sh`).
 
@@ -1009,7 +1010,7 @@ Gotchas that cost real debugging time:
 * `/dev/videoN`, `/dev/v4l-subdevN` and libcamera indexes **shuffle between boots**. `install.sh` automatically resolves the correct node using `tools/lib-detect.sh` and configures `device_path`.
 * Howdy's `dark_threshold` is **not brightness** — it is the percentage of near-black pixels, and a frame is rejected when it *exceeds* the threshold. IR frames here are ~70-77% black, so the stock `60` rejects everything. `install.sh` automatically sets `dark_threshold = 90`.
 * Howdy's recognition runs as the **unprivileged user** under a lock screen, so the illuminator needs `udev/99-hm1092-ir-led.rules` or it silently never fires and every frame is too dark to detect a face.
-* **PAM Integration**: Howdy 3.0+ uses the native `pam_howdy.so` module (`/etc/pam.d/{sudo,kde,polkit-1,su,plasmalogin}` with `auth sufficient pam_howdy.so`). For legacy Howdy 2.6.x (see branch `howdy-2.x`), `howdy/pam_auth.sh` provides a Python 3 `pam_exec.so` wrapper replacing unavailable Python 2 `pam_python.so`.
+* **PAM Integration**: Howdy 3.0+ uses the native `pam_howdy.so` module for root-privileged PAM services (`/etc/pam.d/{sudo,polkit-1,su,plasmalogin}` with `auth sufficient pam_howdy.so`). Unprivileged callers such as KDE Lock Screen (`/etc/pam.d/kde`, where `kscreenlocker_worker` runs as the user while raw `/dev/video*` is `0600`) and legacy Howdy 2.6.x (see branch `howdy-2.x`) use `howdy/pam_auth.sh` with `pam_exec.so`.
 
 ### Lunar Lake (LNL) RGB Support, Privacy LED Fix & On-Demand V4L2 Loopback
 
