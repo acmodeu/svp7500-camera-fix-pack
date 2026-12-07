@@ -2,7 +2,14 @@
 
 ## Changelog
 
-### 2026-11-20 — Linux 7.3+ Kernel Compatibility & Hardware ISP Stabilization (Current `master`)
+### 2026-12-07 — Howdy 3.0+ Support & Migration (Current `master`)
+* **Howdy 3.0.2+ Native Integration (`/usr/lib/howdy/`, `/etc/howdy/`, `pam_howdy.so`)**:
+  * Updated `install.sh` to detect native `pam_howdy.so` (skipping legacy `pam_auth.sh` and printing `auth sufficient pam_howdy.so` PAM instructions) and fixed the `cli/test.py` patch regex for Howdy 3.x (`config.get("video", "recording_plugin", fallback="opencv")`).
+  * Updated `howdy/README.md` with Howdy 3.x PAM configuration (`pam_howdy.so`) and 2.6.x -> 3.0+ migration instructions (moving models to `/etc/howdy/models/`, re-applying IR settings to `/etc/howdy/config.ini`).
+* **Dedicated Branch for Howdy 2.x (`howdy-2.x`)**:
+  * The pre-Howdy-3.0 state has been preserved in branch `howdy-2.x` for systems running Howdy 2.6.x (`/usr/lib/security/howdy/` + `pam_auth.sh`).
+
+### 2026-11-20 — Linux 7.3+ Kernel Compatibility & Hardware ISP Stabilization
 * **Eliminated Kernel Panic on Linux >= 7.3 (`struct ipu7_bus_device` ABI Alignment)**:
   * In Linux 7.3+ (verified on `7.3.4-1-cachyos`), the in-tree `intel-ipu7` staging bus driver defines `struct ipu7_bus_device` at strictly 1024 bytes. The vendor DKMS module previously appended 40 bytes to this structure (`acquire_fw_task_buffer_lock` mutex and `get_running_fw_task_count` callback), causing an out-of-bounds memory corruption and page fault in `native_queued_spin_lock_slowpath` (`BUG: unable to handle page fault` in `ipu_psys_task_request`).
   * Restored `struct ipu7_bus_device` in `ipu7-bus.h` to match the kernel ABI exactly (1024 bytes).
@@ -1002,7 +1009,7 @@ Gotchas that cost real debugging time:
 * `/dev/videoN`, `/dev/v4l-subdevN` and libcamera indexes **shuffle between boots**. `install.sh` automatically resolves the correct node using `tools/lib-detect.sh` and configures `device_path`.
 * Howdy's `dark_threshold` is **not brightness** — it is the percentage of near-black pixels, and a frame is rejected when it *exceeds* the threshold. IR frames here are ~70-77% black, so the stock `60` rejects everything. `install.sh` automatically sets `dark_threshold = 90`.
 * Howdy's recognition runs as the **unprivileged user** under a lock screen, so the illuminator needs `udev/99-hm1092-ir-led.rules` or it silently never fires and every frame is too dark to detect a face.
-* **Modern Python 3 PAM Integration**: Legacy `pam_python.so` is not available on modern Linux distros (Python 2 was removed). This repository provides `howdy/pam_auth.sh` (working with `pam_exec.so`), enabling face unlock across Sudo, KDE Lock Screen (`/etc/pam.d/kde`), and Display Managers (`/etc/pam.d/plasmalogin` / `sddm`).
+* **PAM Integration**: Howdy 3.0+ uses the native `pam_howdy.so` module (`/etc/pam.d/{sudo,kde,polkit-1,su,plasmalogin}` with `auth sufficient pam_howdy.so`). For legacy Howdy 2.6.x (see branch `howdy-2.x`), `howdy/pam_auth.sh` provides a Python 3 `pam_exec.so` wrapper replacing unavailable Python 2 `pam_python.so`.
 
 ### Lunar Lake (LNL) RGB Support, Privacy LED Fix & On-Demand V4L2 Loopback
 

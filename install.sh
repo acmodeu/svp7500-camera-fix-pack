@@ -1782,8 +1782,15 @@ else
   fi
 
   HOWDY_BASE=$(dirname "$HR")
-  # Install the Python 3 PAM authentication helper
-  if [[ -f "$HERE/howdy/pam_auth.sh" ]]; then
+  HAS_PAM_HOWDY=0
+  for p in /usr/lib/security/pam_howdy.so /lib/security/pam_howdy.so \
+           /usr/lib64/security/pam_howdy.so /usr/lib/x86_64-linux-gnu/security/pam_howdy.so; do
+    [[ -e $p ]] && { HAS_PAM_HOWDY=1; break; }
+  done
+  if [[ $HAS_PAM_HOWDY -eq 1 ]]; then
+    ok "Howdy 3.x native PAM module detected (pam_howdy.so)"
+  elif [[ -f "$HERE/howdy/pam_auth.sh" ]]; then
+    # Install the Python 3 PAM authentication helper for Howdy 2.6.x
     if [[ $DRY_RUN -eq 1 ]]; then
       plan "would install $HOWDY_BASE/pam_auth.sh"
       HOWDY_OK=$((HOWDY_OK+1))
@@ -1797,7 +1804,7 @@ else
     if [[ $DRY_RUN -eq 1 ]]; then
       plan "would patch $HOWDY_BASE/cli/test.py for ir recorder & numpy compatibility"
     else
-      run sed -i 's/config.get("video", "recording_plugin") != "opencv"/config.get("video", "recording_plugin") not in ("opencv", "ir")/' "$HOWDY_BASE/cli/test.py" 2>/dev/null || true
+      run sed -i -E 's/config\.get\("video", "recording_plugin"([^)]*)\) != "opencv"/config.get("video", "recording_plugin"\1) not in ("opencv", "ir")/' "$HOWDY_BASE/cli/test.py" 2>/dev/null || true
       run sed -i 's/hist = cv2.calcHist(\[frame\], \[0\], None, \[8\], \[0, 256\])/hist = cv2.calcHist([frame], [0], None, [8], [0, 256]).flatten()/' "$HOWDY_BASE/cli/test.py" 2>/dev/null || true
       run sed -i 's/hist_total = int(sum(hist)\[0\])/hist_total = int(sum(hist))/' "$HOWDY_BASE/cli/test.py" 2>/dev/null || true
       run sed -i 's/value_perc = float(value\[0\]) \/ hist_total/value_perc = float(value) \/ (hist_total or 1)/' "$HOWDY_BASE/cli/test.py" 2>/dev/null || true
@@ -1861,6 +1868,14 @@ else
     else
       warn "set device_path to your IR node: $HERE/tools/find-ir-node.sh"
       action "set device_path in $CFG using $HERE/tools/find-ir-node.sh (node numbers shuffle between boots)"
+    fi
+    # Migrate face models from Howdy 2.x (/usr/lib/security/howdy/models) to 3.x (/etc/howdy/models) if needed
+    if [[ $CFG == /etc/howdy/config.ini && -d /usr/lib/security/howdy/models && ! -d /etc/howdy/models ]]; then
+      if [[ $DRY_RUN -eq 1 ]]; then
+        plan "would copy face models from /usr/lib/security/howdy/models to /etc/howdy/models"
+      elif run cp -a /usr/lib/security/howdy/models /etc/howdy/models; then
+        ok "migrated face models to /etc/howdy/models"
+      fi
     fi
     HOWDY_PHASE_DONE=1
   else
@@ -2209,12 +2224,21 @@ else
     printf '      2. Test camera feed & face detection:\n'
     printf '         sudo -E howdy test\n\n'
     printf '      3. Enable PAM authentication (optional):\n'
-    printf '         - Sudo:            add to /etc/pam.d/sudo:\n'
-    printf '                            auth sufficient pam_exec.so quiet %s/pam_auth.sh\n' "${HOWDY_BASE:-/usr/lib/security/howdy}"
-    printf '         - KDE lock screen: add to /etc/pam.d/kde:\n'
-    printf '                            auth sufficient pam_exec.so quiet %s/pam_auth.sh\n' "${HOWDY_BASE:-/usr/lib/security/howdy}"
-    printf '         - Login screen:    add to /etc/pam.d/plasmalogin (or sddm):\n'
-    printf '                            auth sufficient pam_exec.so quiet %s/pam_auth.sh\n' "${HOWDY_BASE:-/usr/lib/security/howdy}"
+    if [[ ${HAS_PAM_HOWDY:-0} -eq 1 ]]; then
+      printf '         - Sudo:            add to /etc/pam.d/sudo:\n'
+      printf '                            auth sufficient pam_howdy.so\n'
+      printf '         - KDE lock screen: add to /etc/pam.d/kde:\n'
+      printf '                            auth sufficient pam_howdy.so\n'
+      printf '         - Login screen:    add to /etc/pam.d/plasmalogin (or sddm):\n'
+      printf '                            auth sufficient pam_howdy.so\n'
+    else
+      printf '         - Sudo:            add to /etc/pam.d/sudo:\n'
+      printf '                            auth sufficient pam_exec.so quiet %s/pam_auth.sh\n' "${HOWDY_BASE:-/usr/lib/security/howdy}"
+      printf '         - KDE lock screen: add to /etc/pam.d/kde:\n'
+      printf '                            auth sufficient pam_exec.so quiet %s/pam_auth.sh\n' "${HOWDY_BASE:-/usr/lib/security/howdy}"
+      printf '         - Login screen:    add to /etc/pam.d/plasmalogin (or sddm):\n'
+      printf '                            auth sufficient pam_exec.so quiet %s/pam_auth.sh\n' "${HOWDY_BASE:-/usr/lib/security/howdy}"
+    fi
   fi
 fi
 

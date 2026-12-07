@@ -15,19 +15,34 @@ to know that the payload is really 10-bit greyscale.
 
 | File | Applies to | Use it |
 |---|---|---|
-| `ir-recorder-video_capture.patch` | Howdy 3.0.0 / `d3ab993` / git | **yes** (for Howdy 3.x) |
-| `ir-recorder-video_capture-2.6.patch` | Howdy 2.6.x (stable release tag) | **yes** (for Howdy 2.6.x) |
+| `ir-recorder-video_capture.patch` | Howdy 3.x (`/usr/lib/howdy`) | **yes** (for Howdy 3.x) |
+| `ir-recorder-video_capture-2.6.patch` | Howdy 2.6.x (legacy branch `howdy-2.x`) | **yes** (for Howdy 2.6.x) |
 | `ir-recorder-meson.patch` | stock upstream Howdy | when building from source |
 | `video_capture.patch` | legacy local branch with pipewire | no -- kept for reference only |
-| `pam_auth.sh` | PAM helper script (Python 3) | **yes** (for modern Linux PAM) |
+| `pam_auth.sh` | PAM helper script (Python 3) | Howdy 2.6.x only (`pam_howdy.so` replaces it in 3.x) |
 
 `install.sh` automatically tests and applies the correct patch for your installed Howdy version and auto-detects `device_path` using `tools/lib-detect.sh`.
 
 ## PAM Configuration (Sudo, Lock Screen, Login)
 
-Modern distributions (such as Arch / CachyOS) have removed Python 2, so the legacy `pam_python.so` is not available. This repository includes `pam_auth.sh`, a universal Python 3 PAM wrapper that works with `pam_exec.so`.
+### Howdy 3.x (Current, native `pam_howdy.so`)
+
+Howdy 3.0+ replaces `pam_python.so` / `pam_exec.so` with the native `/usr/lib/security/pam_howdy.so` module, reads configuration from `/etc/howdy/config.ini`, and stores face models in `/etc/howdy/models/`.
 
 Add the following line to the top of the desired PAM service in `/etc/pam.d/`:
+
+```text
+auth       sufficient   pam_howdy.so
+```
+
+#### Migrating from Howdy 2.6.x to 3.x
+1. Move your face models from `/usr/lib/security/howdy/models/` to `/etc/howdy/models/`.
+2. Re-apply `recording_plugin = ir`, `device_path`, `dark_threshold = 90`, and `timeout = 6` in `/etc/howdy/config.ini` (or re-run `sudo ./install.sh --howdy-only`).
+3. Replace `auth sufficient pam_exec.so quiet /usr/lib/security/howdy/pam_auth.sh` in `/etc/pam.d/{sudo,kde,polkit-1,su,plasmalogin}` with `auth sufficient pam_howdy.so`.
+
+### Howdy 2.6.x (Legacy, preserved in branch `howdy-2.x`)
+
+On Howdy 2.6.x without Python 2 `pam_python.so`, use `howdy/pam_auth.sh` with `pam_exec.so`:
 
 ```text
 auth       sufficient   pam_exec.so quiet /usr/lib/security/howdy/pam_auth.sh
